@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stargazer Lilies</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;background:#030207}
+body{overflow:hidden;display:grid;place-items:center}
+#garden{width:100vw;height:100svh;display:block;background:radial-gradient(ellipse at 50% 48%,#100812 0%,#050309 62%,#020105 100%);touch-action:manipulation}
+#hint{position:fixed;bottom:22px;left:0;right:0;text-align:center;color:#d9b8cb;
+font:11px/1.4 Arial,sans-serif;letter-spacing:.22em;text-shadow:0 0 12px #ec3b91;opacity:.72;pointer-events:none}
+</style>
+</head>
+<body>
+<canvas id="garden" aria-label="A bouquet of fuzzy pink Stargazer lilies blooming"></canvas>
+<div id="hint">TAP TO WATCH THE LILIES BLOOM AGAIN</div>
+<script>
+(() => {
+const canvas=document.getElementById('garden'),ctx=canvas.getContext('2d');
+let W=0,H=0,D=1,flowers=[],seed=7,start=0;
+const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function resize(){
+ D=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;
+ canvas.width=Math.round(W*D);canvas.height=Math.round(H*D);
+ canvas.style.width=W+'px';canvas.style.height=H+'px';
+ ctx.setTransform(D,0,0,D,0,0);makeGarden();restart();
+}
+function makeGarden(){
+ const s=Math.min(W/390,H/700);
+ flowers=[
+  {x:W*.32,y:H*.30,scale:s*.92,rot:-.12,delay:0,phase:.3},
+  {x:W*.73,y:H*.43,scale:s*.78,rot:.20,delay:1.15,phase:1.7},
+  {x:W*.12,y:H*.52,scale:s*.72,rot:-.23,delay:2.05,phase:2.8},
+  {x:W*.53,y:H*.59,scale:s*.62,rot:.12,delay:2.8,phase:4.1}
+ ];
+}
+function restart(){start=performance.now();seed=19}
+function petalPath(c){
+ // A broad, tapered lily petal: pointed at the throat, rounded and slightly ruffled at its tip.
+ c.beginPath();c.moveTo(0,0);
+ c.bezierCurveTo(-17,-27,-69,-71,-59,-119);
+ c.bezierCurveTo(-54,-151,-25,-177,-5,-165);
+ c.bezierCurveTo(20,-177,53,-149,57,-119);
+ c.bezierCurveTo(66,-75,18,-28,0,0);c.closePath();
+}
+function drawPetal(f,angle,progress,index,now){
+ ctx.save();ctx.rotate(angle);
+ const open=clamp(progress,0,1);
+ ctx.translate(0,0);ctx.scale(.05+.95*open,.05+.95*open);
+ ctx.rotate(Math.sin(now*.001+f.phase+index)*.018);
+ // Soft glow behind the petal.
+ ctx.save();petalPath(ctx);ctx.shadowColor='#ff48a5';ctx.shadowBlur=15;
+ ctx.fillStyle='rgba(236,28,119,.34)';ctx.fill();ctx.restore();
+ petalPath(ctx);
+ const g=ctx.createLinearGradient(-38,-150,40,-8);
+ g.addColorStop(0,'#ff7ab9');g.addColorStop(.24,'#ed3187');
+ g.addColorStop(.57,'#c80e67');g.addColorStop(.82,'#a00b58');g.addColorStop(1,'#65113f');
+ ctx.fillStyle=g;ctx.fill();
+ ctx.save();petalPath(ctx);ctx.clip();
+ // Soft central highlight and darker folds.
+ let hi=ctx.createRadialGradient(-12,-105,2,0,-94,77);
+ hi.addColorStop(0,'rgba(255,176,213,.38)');hi.addColorStop(1,'rgba(255,176,213,0)');
+ ctx.fillStyle=hi;ctx.fillRect(-75,-185,150,190);
+ ctx.strokeStyle='rgba(83,0,42,.22)';ctx.lineWidth=5;
+ ctx.beginPath();ctx.moveTo(0,-5);ctx.bezierCurveTo(-8,-55,-26,-105,-9,-158);ctx.stroke();
+ // Irregular dark freckles and tiny flecks.
+ seed=100+index*811+Math.floor(f.x*13)+Math.floor(f.y*7);
+ for(let i=0;i<145;i++){
+   const x=(rand()-.5)*104,y=-18-rand()*137;
+   const width=rand()*2.2+.45, height=rand()*3.2+.6;
+   ctx.save();ctx.translate(x,y);ctx.rotate((rand()-.5)*.8);
+   ctx.fillStyle=rand()>.35?'rgba(75,0,42,.48)':'rgba(255,177,211,.25)';
+   ctx.beginPath();ctx.ellipse(0,0,width,height,0,0,Math.PI*2);ctx.fill();ctx.restore();
+ }
+ // Fine pink striations running out from the throat.
+ for(let i=0;i<22;i++){
+   const x=(i-11)*4.2;
+   ctx.strokeStyle=`rgba(255,160,204,${.06+rand()*.11})`;ctx.lineWidth=.7;
+   ctx.beginPath();ctx.moveTo(0,-5);ctx.quadraticCurveTo(x*.7,-66,x,-148+rand()*12);ctx.stroke();
+ }
+ ctx.restore();
+ // Bright, irregular fuzzy fringe around the entire petal edge.
+ ctx.save();petalPath(ctx);ctx.strokeStyle='rgba(255,187,224,.8)';ctx.lineWidth=1.5;
+ ctx.shadowColor='#ffd0e8';ctx.shadowBlur=5;ctx.stroke();ctx.restore();
+ // Short individual hairs traced around both sides of the silhouette.
+ ctx.save();ctx.strokeStyle='rgba(255,211,235,.78)';ctx.lineWidth=.72;
+ for(let side of [-1,1]){
+  for(let i=0;i<96;i++){
+   const t=i/95;
+   // Approximate left/right contour with a curved edge sampling.
+   const y=-8-t*145;
+   const spread=9+48*Math.sin(Math.PI*t*.92);
+   const x=side*spread;
+   const len=2.5+rand()*7.5;
+   ctx.globalAlpha=.25+rand()*.55;
+   ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+side*len*.45,y-len);ctx.stroke();
+  }
+ }
+ ctx.restore();
+ // A few longer wispy hairs at the outer rim, like the source reel.
+ ctx.save();ctx.globalAlpha=.62;ctx.strokeStyle='#f9c9e2';ctx.lineWidth=.8;
+ for(let i=0;i<28;i++){
+  const side=i%2?1:-1,t=.25+rand()*.72;
+  const y=-10-t*142,x=side*(10+47*Math.sin(Math.PI*t*.92)),len=8+rand()*17;
+  ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+side*len*.2,y-len*.5,x+side*len*.65,y-len);ctx.stroke();
+ }
+ ctx.restore();
+ ctx.restore();
+}
+function drawFlower(f,now){
+ const age=(now-start)/1000-f.delay;
+ ctx.save();ctx.translate(f.x,f.y);ctx.rotate(f.rot);ctx.scale(f.scale,f.scale);
+ // Six broad petals, each opening in sequence from the centre.
+ for(let i=0;i<6;i++){
+  const p=clamp((age-i*.19)/1.05,0,1);
+  if(p>0)drawPetal(f,i*Math.PI/3,p,i,now);
+ }
+ // Stamens appear once the petals have opened.
+ const core=clamp((age-1.42)/.55,0,1);
+ if(core>0){
+  ctx.save();ctx.globalAlpha=core;
+  ctx.fillStyle='#8c174e';ctx.beginPath();ctx.arc(0,-2,7,0,Math.PI*2);ctx.fill();
+  const ends=[[-61,-34],[-31,-67],[9,-73],[49,-48],[68,-5],[-69,5]];
+  ends.forEach(([x,y],i)=>{
+   ctx.strokeStyle=i%2?'#b8c65c':'#d6d56c';ctx.lineWidth=3.1;ctx.lineCap='round';
+   ctx.beginPath();ctx.moveTo(0,-2);ctx.quadraticCurveTo(x*.36,y*.45,x,y);ctx.stroke();
+   ctx.save();ctx.translate(x,y);ctx.rotate(Math.atan2(y+2,x)*.3);
+   ctx.fillStyle='#d99542';ctx.strokeStyle='#8f592e';ctx.lineWidth=1;
+   ctx.beginPath();ctx.ellipse(0,0,9,3.8,0,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.restore();
+  });
+  ctx.restore();
+ }
+ ctx.restore();
+}
+function drawLeaf(x,y,scale,angle){
+ ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.scale(scale,scale);
+ const p=new Path2D();p.moveTo(0,0);p.quadraticCurveTo(-53,-49,-105,-116);
+ p.quadraticCurveTo(-32,-103,0,0);p.closePath();
+ const g=ctx.createLinearGradient(-70,-110,0,0);g.addColorStop(0,'#9bbd56');g.addColorStop(.45,'#4e8b3e');g.addColorStop(1,'#183b29');
+ ctx.fillStyle=g;ctx.strokeStyle='#54894a';ctx.lineWidth=2;ctx.fill(p);ctx.stroke(p);
+ ctx.strokeStyle='rgba(199,215,119,.72)';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(0,0);ctx.quadraticCurveTo(-43,-65,-100,-112);ctx.stroke();
+ ctx.restore();
+}
+function drawStems(now){
+ const baseY=H*.93;
+ const stems=[
+  [W*.32,H*.30,W*.48,baseY],[W*.73,H*.43,W*.49,baseY],[W*.12,H*.52,W*.47,baseY],[W*.53,H*.59,W*.50,baseY]
+ ];
+ ctx.save();ctx.lineCap='round';
+ stems.forEach(([x,y,bx,by],i)=>{
+  ctx.strokeStyle='#315f39';ctx.lineWidth=7;
+  ctx.beginPath();ctx.moveTo(bx,by);ctx.quadraticCurveTo(bx+(x-bx)*.6,y+110,x,y+6);ctx.stroke();
+  ctx.strokeStyle='rgba(139,174,79,.45)';ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(bx-1,by);ctx.quadraticCurveTo(bx+(x-bx)*.6,y+110,x-1,y+6);ctx.stroke();
+ });
+ ctx.restore();
+ drawLeaf(W*.48,H*.77,1.05,-.92);drawLeaf(W*.53,H*.78,.95,2.38);
+ drawLeaf(W*.46,H*.86,.78,-1.03);drawLeaf(W*.56,H*.87,.74,2.18);
+ drawLeaf(W*.34,H*.69,.7,-1.45);drawLeaf(W*.65,H*.68,.72,1.65);
+}
+function frame(now){
+ ctx.setTransform(D,0,0,D,0,0);ctx.clearRect(0,0,W,H);
+ // Floating, subtle background specks.
+ for(let i=0;i<22;i++){
+  const x=(i*97.3%W),y=(i*157.7%H);
+  ctx.globalAlpha=.12+.14*(.5+.5*Math.sin(now*.001+i));
+  ctx.fillStyle='#ffd2e8';ctx.beginPath();ctx.arc(x,y,1.1+(i%3)*.35,0,Math.PI*2);ctx.fill();
+ }
+ ctx.globalAlpha=1;
+ drawStems(now);
+ // Draw rear/right blooms first, foreground blooms last.
+ flowers.slice().sort((a,b)=>a.y-b.y).forEach(f=>drawFlower(f,now));
+ requestAnimationFrame(frame);
+}
+canvas.addEventListener('pointerdown',restart);
+addEventListener('resize',resize);
+resize();requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
